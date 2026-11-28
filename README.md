@@ -7,14 +7,18 @@ Gratis y de código abierto. Sin cuentas, sin publicidad y sin telemetría.
 
 ## Instalar (2 minutos)
 
-1. Bajá **Esme.exe** de la [última versión](https://github.com/Maurito2004/Esme/releases/latest).
-2. Abrilo. Como el exe no está firmado (un certificado cuesta plata), Windows puede mostrar
-   **"Windows protegió su PC"**: tocá **Más información → Ejecutar de todas formas**.
+1. Bajá **Esme-Setup-X.Y.Z.exe** de la [última versión](https://github.com/Maurito2004/Esme/releases/latest).
+2. Abrilo y tocá **Siguiente** hasta **Finalizar**. Se instala solo para tu usuario, sin permisos de
+   administrador, en `%LOCALAPPDATA%\Programs\Esme`, con acceso en el menú Inicio e inicio con Windows
+   (lo podés destildar). Como todavía no está firmado, Windows puede mostrar **"Windows protegió su PC"**:
+   tocá **Más información → Ejecutar de todas formas**.
 3. Listo: aparece la píldora arriba al centro. Pasá el mouse para abrirla.
 4. Clic derecho en el ícono de la bandeja → **Ajustes…** para elegir mascota, clima, avisos y más.
 
-Para que arranque con Windows: Ajustes → General → Iniciar con Windows.
-Para desinstalar: mirá [Uninstall](#uninstall) (apagar el inicio con Windows, Salir y borrar el exe).
+¿Preferís sin instalar? En la misma página está **Esme.exe** (portable): abrilo y activá Ajustes → General →
+Iniciar con Windows.
+Para desinstalar: *Configuración de Windows → Aplicaciones → Esme → Desinstalar* (o mirá
+[Uninstall](#uninstall) si usás el exe portable).
 
 **Ask Esme con IA es opcional**: la calculadora, las monedas y el timer andan sin nada. Para
 preguntarle a Gemini necesitás una API Key gratis de Google AI Studio (Ajustes → Ask Esme →
@@ -247,6 +251,10 @@ Every connection uses HTTPS, and each service also sees your IP address, as with
 
 Esme needs no administrator rights and installs no services or drivers. It changes only these things:
 
+- With the installer: the program in `%LOCALAPPDATA%\Programs\Esme`, a Start menu shortcut (and a desktop
+  one if you tick it) and its entry in *Settings → Apps* under
+  `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall`. The installer shows this privacy
+  summary before installing.
 - `%APPDATA%\Esme\`: settings, clipboard history, shelf, water, to-do and lyrics cache.
 - A shortcut `Esme.lnk` in your Startup folder (`shell:startup`), **only if you turn on** *Iniciar con
   Windows*. Turning it off removes it.
@@ -255,6 +263,13 @@ Esme needs no administrator rights and installs no services or drivers. It chang
   them when Esme closes.
 
 ### Uninstall
+
+**Installed with the setup:** *Windows Settings → Apps → Installed apps → Esme → Uninstall*. It closes Esme,
+removes the program, its shortcuts and the Startup shortcut, and asks whether to delete your data in
+`%APPDATA%\Esme` too. A saved Gemini key stays in *Credential Manager → Web credentials → "Esme"* until you
+remove it.
+
+**Portable exe:**
 
 1. Right-click the tray icon → *Ajustes* → turn off *Iniciar con Windows*, then right-click → *Salir*.
 2. Delete `Esme.exe`.

@@ -1,0 +1,20 @@
+﻿Esme no tiene telemetría, estadísticas ni cuentas, y nunca envía tus archivos, tu portapapeles ni tus ajustes a ningún lado. Solo se conecta a internet cuando usás algo que lo necesita:
+
+  * lrclib.net: cuando abrís las letras mientras suena música. Envía título, artista, álbum y duración de la canción.
+  * Open-Meteo: cuando escribís tu ciudad en Ajustes -> Hoy. Envía el nombre de la ciudad.
+  * MET Norway: cuando abrís el panel Hoy con el clima activado (y después una vez por hora mientras Esme está abierta). Envía las coordenadas de tu ciudad.
+  * Tu calendario: si pegaste una dirección iCal privada en Ajustes -> Hoy, la consulta.
+  * Google Gemini: cuando usás Ask, Traducir, Resumir o Corregir con tu propia key. Envía el texto que escribiste o copiaste.
+  * dolarapi.com y open.er-api.com: cuando convertís monedas en Ask. No envía nada personal.
+  * GitHub: cuando tocás Ajustes -> Acerca de -> Buscar actualizaciones. Envía la versión de Esme.
+
+Qué cambia en tu sistema:
+
+  * Se instala en %LOCALAPPDATA%\Programs\Esme, sin permisos de administrador.
+  * Guarda tus datos en %APPDATA%\Esme.
+  * "Iniciar con Windows" crea el acceso directo Esme.lnk en tu carpeta Inicio.
+  * Si guardás una key de Gemini, queda en el Administrador de credenciales de Windows.
+
+Para desinstalar: Configuración de Windows -> Aplicaciones -> Esme -> Desinstalar.
+
+Política completa: https://github.com/Maurito2004/Esme#code-signing-policy

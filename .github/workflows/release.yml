@@ -75,6 +75,23 @@ jobs:
           Compress-Archive -Path target\release\Esme.exe, README.md, LICENSE -DestinationPath "dist\Esme-${{ github.ref_name }}-portable.zip"
           Get-ChildItem dist | Format-Table Name, Length
 
+      - name: Inno Setup 6.7.3
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe" -OutFile is.exe
+          Start-Process .\is.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CURRENTUSER /DIR=C:\is6' -Wait
+          if (-not (Test-Path C:\is6\ISCC.exe)) { throw "Inno Setup no se instalo" }
+
+      # Instalador "siguiente, siguiente" (installer/Esme.iss): Esme-Setup-X.Y.Z.exe en dist/.
+      - name: Instalador
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') { $ver = "0.0.0" }
+          & C:\is6\ISCC.exe /Q "/DAppVersion=$ver" "/DSourceExe=..\target\release\Esme.exe" installer\Esme.iss
+          if ($LASTEXITCODE) { throw "ISCC fallo ($LASTEXITCODE)" }
+          Get-ChildItem dist | Format-Table Name, Length
+
       - uses: actions/upload-artifact@v4
         with:
           name: Esme-${{ github.ref_name }}
