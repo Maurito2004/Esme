@@ -258,7 +258,13 @@ impl App {
                 let _ = self.media_tx.send(Cmd::PlayPause);
             }
             Btn::Prev => {
-                let _ = self.media_tx.send(Cmd::Prev);
+                // Sin "anterior" (un video suelto de YouTube): vuelve al principio, como un reproductor.
+                let (can_prev, can_seek) = self.media.as_ref().map(|m| (m.can_prev, m.can_seek)).unwrap_or((false, false));
+                if !can_prev && can_seek {
+                    self.seek_to(0.0);
+                } else {
+                    let _ = self.media_tx.send(Cmd::Prev);
+                }
             }
             Btn::Next => {
                 let _ = self.media_tx.send(Cmd::Next);
@@ -380,19 +386,15 @@ impl App {
                 self.retarget();
             }
             Btn::Progress => {
-                if let Some(m) = &self.media {
-                    if m.duration > 0.0 && m.can_seek {
-                        let t = layout.track;
-                        let frac = clamp01((x - t.l) / (t.r - t.l)) as f64;
-                        let _ = self.media_tx.send(Cmd::Seek(frac * m.duration));
-                    }
+                if let Some(dur) = self.media.as_ref().map(|m| m.duration) {
+                    let t = layout.track;
+                    let frac = clamp01((x - t.l) / (t.r - t.l)) as f64;
+                    self.seek_to(frac * dur);
                 }
             }
             Btn::LyricLine(i) => {
                 if let Some(t) = self.synced_lines().and_then(|l| l.get(i)).map(|l| l.0) {
-                    if self.media.as_ref().map(|m| m.can_seek).unwrap_or(false) {
-                        let _ = self.media_tx.send(Cmd::Seek(t));
-                    }
+                    self.seek_to(t);
                 }
             }
             Btn::PageDot(i) => self.select_page(i),

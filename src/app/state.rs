@@ -266,6 +266,7 @@ impl App {
             && self.lyric_scroll.is_settled()
             && self.level.is_settled()
             && self.eye_pop.is_settled()
+            && self.seek_anim.is_settled()
             && self.aura.iter().all(|s| s.is_settled())
             && self.mixer_vis.iter().all(|s| s.is_settled())
             && self.todo_strike.iter().all(|s| s.is_settled()))
@@ -408,10 +409,14 @@ impl App {
         let shape = if open && !self.cfg.transparente { self.expanded_dims() } else { self.collapsed_dims() };
         // Si vamos a expandir, estamos en tiempo 1 de cierre, o la forma (incl. rebote gelatina)
         // excede la superficie compacta actual, agrandamos el swapchain ANTES del primer frame.
+        // Ojo: antes se pedía la superficie completa si la forma "estirada" por la gelatina no
+        // entraba, aunque la gelatina estuviera quieta. Con el aviso de volumen eso pasaba en
+        // CADA tecla (mute, subir, bajar): la ventana se agrandaba y se volvía a achicar, y ese
+        // cambio de tamaño se veía como un parpadeo. Ahora solo crece si la forma no entra.
         let need_full = open
             || stage1_close
-            || shape.w * 1.08 + 32.0 > self.surf_w
-            || shape.h + 8.0 > self.surf_h
+            || shape.w + 36.0 > self.surf_w + 0.5
+            || shape.h + 14.0 + self.float_gap() > self.surf_h + 0.5
             || !self.jelly.is_settled();
         if need_full {
             self.cancel_trim();
@@ -462,6 +467,7 @@ impl App {
             &mut self.lyric_scroll,
             &mut self.level,
             &mut self.eye_pop,
+            &mut self.seek_anim,
         ] {
             s.step(dt);
         }
@@ -514,7 +520,12 @@ impl App {
                 // Al terminar de contraerse, compactamos la superficie gráfica y programamos
                 // el Working Set Trim a 15 s de reposo absoluto.
                 self.ensure_surface(false);
-                self.schedule_trim();
+                if self.startup_trims > 0 {
+                    // Recién arrancado (saludo de bienvenida): recortamos enseguida.
+                    unsafe { SetTimer(Some(self.hwnd), T_TRIM, 2_000, None) };
+                } else {
+                    self.schedule_trim();
+                }
             }
         }
     }

@@ -29,9 +29,16 @@ impl App {
             (meta, thumb)
         };
         let thumb_id = info.as_ref().map(|m| m.thumb_id).unwrap_or(0);
+        let got_art = fresh_thumb.is_some();
         if let Some(r) = self.renderer.as_mut() {
             r.set_art(thumb_id, fresh_thumb);
         }
+        // Decodificar una carátula nueva infla la memoria: con el notch cerrado la devolvemos
+        // a Windows a los 15 s (como después de cerrar el panel).
+        if got_art && !self.want_expanded() {
+            self.schedule_trim();
+        }
+        self.apply_seek_hold(&mut info);
         // Si solo cambió la posición y el notch está contraído, no hay nada que redibujar.
         let looks = |m: &Option<MediaInfo>| {
             m.as_ref().map(|m| (m.title.clone(), m.artist.clone(), m.playing, m.thumb_id, m.can_prev, m.can_next, m.duration > 0.5))
@@ -64,6 +71,77 @@ impl App {
         }
         self.retarget();
         self.refresh();
+    }
+
+    /// Adelanta o retrocede a `secs`. La barra se desliza (resorte) desde donde estaba y la
+    /// posición nueva se mantiene aunque la app no la informe: Chrome, Brave y Edge (YouTube)
+    /// cumplen el salto pero no actualizan la línea de tiempo, y la barra se quedaba donde estaba.
+    pub(crate) fn seek_to(&mut self, secs: f64) {
+        let Some(m) = self.media.as_mut() else { return };
+        if !m.can_seek || m.duration <= 0.0 {
+            return;
+        }
+        let secs = secs.clamp(0.0, m.duration);
+        let old = m.position_now();
+        let now = media::now_filetime();
+        // Segundo salto seguido: lo que informa la app sigue siendo lo de antes del primero.
+        let (base_pos, base_stamp) = match &self.seek_hold {
+            Some(h) => (h.base_pos, h.base_stamp),
+            None => (m.position, m.stamp),
+        };
+        self.seek_hold = Some(SeekHold {
+            pos: secs,
+            stamp: now,
+            base_pos,
+            base_stamp,
+            track: format!("{}\u{1}{}", m.title, m.artist),
+        });
+        m.position = secs;
+        m.stamp = now;
+        let dur = m.duration;
+        let was = self.is_animating();
+        // Desfase = vieja − nueva (en fracción de la barra), y el resorte lo lleva a 0.
+        self.seek_anim.value += ((old - secs) / dur) as f32;
+        self.seek_anim.value = self.seek_anim.value.clamp(-1.0, 1.0);
+        self.seek_anim.set_target(0.0);
+        if !was {
+            self.last_tick = self.now();
+        }
+        let _ = self.media_tx.send(Cmd::Seek(secs));
+        // Letras sincronizadas: la línea actual sigue al salto.
+        self.schedule_lyric();
+        self.refresh();
+    }
+
+    /// Mientras la app siga informando lo mismo que antes del salto, usamos la posición pedida.
+    pub(crate) fn apply_seek_hold(&mut self, info: &mut Option<MediaInfo>) {
+        let Some(h) = self.seek_hold.as_mut() else { return };
+        let Some(m) = info.as_mut() else {
+            self.seek_hold = None;
+            return;
+        };
+        let same_track = format!("{}\u{1}{}", m.title, m.artist) == h.track;
+        // Algunas apps no dan la hora de su último aviso (llega "ahora" en cada lectura): por
+        // eso alcanza con que la posición informada siga igual para saber que no se enteró.
+        let stale = (m.position - h.base_pos).abs() < 0.05 && (m.stamp == h.base_stamp || m.stamp > h.stamp);
+        if !same_track || !stale {
+            self.seek_hold = None; // la app ya informó algo nuevo: le creemos a ella
+            return;
+        }
+        // Pausa / reanudación sin línea de tiempo nueva: rebasamos la posición retenida.
+        let was_playing = self.media.as_ref().map(|p| p.playing).unwrap_or(m.playing);
+        if was_playing != m.playing {
+            let now = media::now_filetime();
+            if was_playing {
+                h.pos += ((now - h.stamp) as f64 / 1e7).max(0.0);
+            }
+            h.stamp = now;
+            if m.duration > 0.0 {
+                h.pos = h.pos.clamp(0.0, m.duration);
+            }
+        }
+        m.position = h.pos;
+        m.stamp = h.stamp;
     }
 
     pub(crate) fn fetch_lyrics(&mut self) {

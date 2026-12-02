@@ -40,8 +40,9 @@ impl App {
             return;
         }
         self.apply_surface_layout(full, false);
-        if !full {
-            // Re-dibujamos 1 frame limpio en el nuevo tamaño compacto (0% parpadeo).
+        // Re-dibujamos YA un frame limpio en el tamaño nuevo (también al agrandar): si no, la
+        // ventana ya movida muestra un instante el dibujo viejo corrido, y eso se ve como un destello.
+        if !self.hidden {
             self.redraw();
         }
     }
@@ -265,9 +266,9 @@ impl App {
                     title: &m.title,
                     artist: &m.artist,
                     playing: m.playing,
-                    can_prev: m.can_prev,
+                    can_prev: m.can_prev || (m.can_seek && m.duration > 0.5),
                     can_next: m.can_next,
-                    progress: if m.duration > 0.5 { Some((pos / m.duration) as f32) } else { None },
+                    progress: if m.duration > 0.5 { Some((pos / m.duration) as f32 + self.seek_anim.value) } else { None },
                     pos: pos_s,
                     dur: dur_s,
                     lyrics: if self.lyrics_on { Some(lyrics_view) } else { None },
@@ -560,8 +561,11 @@ impl App {
             return;
         }
         if self.is_animating() {
-            // Todavía se mueve algo (saludo, carátula nueva): lo intentamos de nuevo en un rato.
-            self.schedule_trim();
+            // Todavía se mueve algo (saludo, carátula nueva): reintentamos en 2 s (no en 15 s,
+            // si no al arrancar Esme quedaba un buen rato con la memoria inflada).
+            unsafe {
+                SetTimer(Some(self.hwnd), T_TRIM, 2_000, None);
+            }
             return;
         }
         self.ensure_surface(false);
@@ -575,6 +579,13 @@ impl App {
                 usize::MAX,
                 SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
             );
+            // Arranque: repetimos el recorte un par de veces, porque al prender la PC las
+            // carátulas, el clima y los servicios de Windows terminan de cargar más tarde.
+            if self.startup_trims > 0 {
+                self.startup_trims -= 1;
+                let ms = if self.startup_trims == 1 { TRIM_DELAY_MS } else { LATE_TRIM_MS };
+                SetTimer(Some(self.hwnd), T_TRIM, ms, None);
+            }
         }
     }
 }

@@ -119,6 +119,17 @@ struct SysOverlay {
     charger: Option<bool>,
 }
 
+/// Salto pedido desde Esme (barra de progreso o línea de la letra).
+struct SeekHold {
+    /// Segundos pedidos y momento (FILETIME) del pedido; si está en pausa, la posición fija.
+    pos: f64,
+    stamp: i64,
+    /// Lo que informaba la app justo antes del salto: mientras no cambie, sigue sin enterarse.
+    base_pos: f64,
+    base_stamp: i64,
+    track: String,
+}
+
 /// Identifica el estado semántico de la píldora contraída para detectar transiciones (morph).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum CollapsedKey {
@@ -160,6 +171,10 @@ const EXPAND_DELAY_MS: u32 = 90;
 const COLLAPSE_DELAY_MS: u32 = 320;
 /// 15 segundos de reposo absoluto antes de compactar superficie y devolver páginas a Windows.
 const TRIM_DELAY_MS: u32 = 15_000;
+/// Primer recorte tras arrancar (en un arranque de Windows todo carga lento, así que hay
+/// otro a los 15 s y uno más a los 60 s).
+const STARTUP_TRIM_MS: u32 = 5_000;
+const LATE_TRIM_MS: u32 = 60_000;
 const IDLE_CHECK_AWAKE_MS: u32 = 15_000;
 const IDLE_CHECK_ASLEEP_MS: u32 = 1_000;
 
@@ -301,6 +316,13 @@ struct App {
     level: Spring,
     /// "¡Oh!" de los ojos: se agrandan un instante y vuelven con un rebotito.
     eye_pop: Spring,
+    /// Posición pedida al adelantar/retroceder, que se mantiene mientras la app no informe
+    /// otra (los navegadores como Chrome/Brave/Edge no actualizan la línea de tiempo tras un salto).
+    seek_hold: Option<SeekHold>,
+    /// Desfase animado de la barra de progreso tras un salto (va de la posición vieja a 0).
+    seek_anim: Spring,
+    /// Recortes de memoria extra en el arranque (la PC recién prendida carga todo tarde).
+    startup_trims: u8,
     /// Aura del borde (R, G, B): va suave (sobreamortiguado) hacia el color de la carátula.
     aura: [Spring; 3],
     /// Al terminar el saludo de bienvenida, la mascota saluda con un saltito.
@@ -507,6 +529,9 @@ fn main() -> Result<()> {
             overlay: None,
             level: Spring::new(0.0, 320.0, 0.05).with_eps(0.002),
             eye_pop: Spring::new(1.0, 260.0, 0.45).with_eps(0.002),
+            seek_hold: None,
+            seek_anim: Spring::new(0.0, 210.0, 0.0).with_eps(0.0008),
+            startup_trims: 2,
             aura: [
                 Spring::new(1.0, 60.0, -0.4).with_eps(0.003),
                 Spring::new(0.72, 60.0, -0.4).with_eps(0.003),
@@ -530,7 +555,7 @@ fn main() -> Result<()> {
             a.layout();
             a.retarget();
             a.redraw();
-            a.schedule_trim();
+            SetTimer(Some(a.hwnd), T_TRIM, STARTUP_TRIM_MS, None);
             SetTimer(Some(a.hwnd), T_IDLE, IDLE_CHECK_AWAKE_MS, None);
         });
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
