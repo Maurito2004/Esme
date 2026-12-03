@@ -27,6 +27,7 @@ pub const CMD_MINIMO: u32 = 102;
 pub const CMD_SALIR: u32 = 104;
 pub const CMD_TRANSPARENTE: u32 = 105;
 pub const CMD_MOVER: u32 = 106;
+pub const CMD_JUEGO: u32 = 107;
 pub const CMD_PET_ESME: u32 = 110;
 pub const CMD_PET_GATO: u32 = 111;
 pub const CMD_PET_OFF: u32 = 112;
@@ -46,6 +47,8 @@ pub struct MenuState {
     /// 0 = Esme, 1 = Gato, 2 = desactivada.
     pub pet: u8,
     pub dark: bool,
+    /// Modo juego manual activo.
+    pub game: bool,
 }
 
 // Glifos de Segoe Fluent Icons / MDL2.
@@ -54,6 +57,7 @@ const I_ASK: &str = "\u{E945}";
 const I_PET: &str = "\u{E76E}";
 const I_CONFIG: &str = "\u{E713}";
 const I_SALIR: &str = "\u{E7E8}";
+const I_JUEGO: &str = "\u{E7FC}";
 const I_PANTALLA: &str = "\u{E7F4}";
 const I_TEMA: &str = "\u{E790}";
 const I_CHECK: &str = "\u{E73E}";
@@ -169,6 +173,7 @@ impl Tray {
             add(pets, CMD_PET_OFF as usize, it("Desactivada", None, s.pet == 2));
             add_sub(menu, pets, it("Mascota", Some(I_PET), false));
 
+            add(menu, CMD_JUEGO as usize, it(if s.game { "Salir del modo juego" } else { "Modo juego (esconder)" }, Some(I_JUEGO), s.game));
             add(menu, CMD_SETTINGS as usize, it("Ajustes…", Some(I_CONFIG), false));
 
             add_sep(menu);

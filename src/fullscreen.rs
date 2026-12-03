@@ -79,8 +79,139 @@ unsafe extern "system" fn visit(hwnd: HWND, lp: LPARAM) -> BOOL {
     true.into()
 }
 
+/// Carpetas donde se instalan los juegos (Steam, Epic, Riot, Xbox/Game Pass, EA, GOG, Ubisoft).
+const GAME_DIRS: &[&str] = &[
+    "\\steamapps\\common\\",
+    "\\epic games\\",
+    "\\riot games\\",
+    "\\xboxgames\\",
+    "\\ea games\\",
+    "\\gog galaxy\\games\\",
+    "\\ubisoft game launcher\\games\\",
+    "\\minecraft launcher\\",
+];
+/// Lanzadores, clientes y ayudantes que viven en esas carpetas pero no son el juego.
+const NOT_GAME: &[&str] = &["launcher", "client", "crash", "helper", "setup", "install", "update", "unins", "anticheat", "battleye", "redist"];
+const BROWSERS: &[&str] = &["brave.exe", "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "explorer.exe"];
+
+/// Juegos que Windows ya reconoce (la Barra de juegos los anota en GameConfigStore).
+/// Se lee cada 10 minutos como mucho, y solo cuando hace falta.
+fn windows_known_games() -> Vec<String> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static CACHE: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap();
+    if let Some((t, v)) = c.as_ref() {
+        if t.elapsed() < Duration::from_secs(600) {
+            return v.clone();
+        }
+    }
+    let v = read_game_config_store();
+    *c = Some((Instant::now(), v.clone()));
+    v
+}
+
+fn read_game_config_store() -> Vec<String> {
+    use windows::core::w;
+    use windows::Win32::System::Registry::*;
+    let mut out = Vec::new();
+    unsafe {
+        let mut key = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, w!("System\\GameConfigStore\\Children"), None, KEY_READ, &mut key).is_err() {
+            return out;
+        }
+        let mut i = 0u32;
+        loop {
+            let mut name = [0u16; 128];
+            let mut len = name.len() as u32;
+            if RegEnumKeyExW(key, i, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None).is_err() {
+                break;
+            }
+            i += 1;
+            let mut buf = [0u16; 520];
+            let mut size = (buf.len() * 2) as u32;
+            let ok = RegGetValueW(
+                key,
+                windows::core::PCWSTR(name.as_ptr()),
+                w!("MatchedExeFullPath"),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr() as *mut _),
+                Some(&mut size),
+            )
+            .is_ok();
+            if ok {
+                let n = (size as usize / 2).saturating_sub(1).min(buf.len());
+                let p = String::from_utf16_lossy(&buf[..n]).to_lowercase();
+                let exe = p.rsplit('\\').next().unwrap_or("");
+                if !p.is_empty() && !BROWSERS.contains(&exe) {
+                    out.push(p);
+                }
+            }
+            if i > 2000 {
+                break;
+            }
+        }
+        let _ = RegCloseKey(key);
+    }
+    out
+}
+
+/// ¿Este ejecutable (ruta completa, en minúsculas) es un juego?
+fn is_game_path(path: &str, games: &[String]) -> bool {
+    let exe = path.rsplit('\\').next().unwrap_or("");
+    if exe.is_empty() || BROWSERS.contains(&exe) {
+        return false;
+    }
+    if games.iter().any(|g| g == exe) {
+        return true;
+    }
+    let stem = exe.trim_end_matches(".exe");
+    if GAME_DIRS.iter().any(|d| path.contains(d)) && !NOT_GAME.iter().any(|n| stem.contains(n)) {
+        return true;
+    }
+    windows_known_games().iter().any(|g| g == path)
+}
+
+/// Juego en ventana o maximizado (sin F11): si la ventana en primer plano es de un juego,
+/// devuelve su monitor. El resultado se recuerda por ventana para no abrir el proceso cada vez.
+pub fn foreground_game_monitor(own: HWND, games: &[String]) -> Option<isize> {
+    use std::sync::Mutex;
+    static LAST: Mutex<(isize, bool)> = Mutex::new((0, false));
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() || fg == own || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
+            return None;
+        }
+        let mut r = RECT::default();
+        if GetWindowRect(fg, &mut r).is_err() || r.right - r.left < 320 || r.bottom - r.top < 240 {
+            return None;
+        }
+        let is_game = {
+            let mut last = LAST.lock().unwrap();
+            if last.0 == fg.0 as isize {
+                last.1
+            } else {
+                let g = is_game_path(&process_path(fg), games);
+                *last = (fg.0 as isize, g);
+                g
+            }
+        };
+        if is_game {
+            Some(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST).0 as isize)
+        } else {
+            None
+        }
+    }
+}
+
 /// Nombre del ejecutable de la ventana, en minúsculas (ej. "robloxplayerbeta.exe").
 fn process_name(hwnd: HWND) -> String {
+    process_path(hwnd).rsplit('\\').next().unwrap_or("").to_string()
+}
+
+/// Ruta completa del ejecutable de la ventana, en minúsculas.
+fn process_path(hwnd: HWND) -> String {
     unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
@@ -92,8 +223,7 @@ fn process_name(hwnd: HWND) -> String {
         if !ok {
             return String::new();
         }
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
-        path.rsplit('\\').next().unwrap_or("").to_lowercase()
+        String::from_utf16_lossy(&buf[..len as usize]).to_lowercase()
     }
 }
 

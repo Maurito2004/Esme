@@ -632,6 +632,7 @@ impl App {
                 self.retarget();
                 self.refresh();
             }
+            CMD_JUEGO => self.set_game_manual(!self.game_manual),
             CMD_MOVER => {
                 self.cfg.mover_monitor = !self.cfg.mover_monitor;
                 let _ = self.cfg.save();

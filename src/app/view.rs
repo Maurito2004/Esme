@@ -78,7 +78,7 @@ impl App {
                     self.renderer = None;
                 }
             }
-            if self.renderer.is_none() {
+            if self.renderer.is_none() && !self.hidden {
                 self.create_renderer();
             }
             self.last_region = (-1, -1, -1);
@@ -127,6 +127,9 @@ impl App {
     }
 
     pub(crate) fn redraw_with(&mut self, vsync: bool) {
+        if self.hidden {
+            return; // modo juego: sin renderer y sin dibujar
+        }
         DBG_FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let w = (self.sw.value * (1.0 + self.jelly.value)).max(4.0);
         let h = self.sh.value.max(2.0);
@@ -483,49 +486,116 @@ impl App {
     /// ¿Hay un juego o algo en pantalla completa en algún monitor? Se usa para que
     /// el atajo de Ask Esme no le robe el foco al juego (lo minimizaría).
     pub(crate) fn game_active(&self) -> bool {
-        self.hidden || !fullscreen::fullscreen_monitors(self.hwnd, &self.game_list()).is_empty()
+        let games = self.game_list();
+        self.hidden
+            || !fullscreen::fullscreen_monitors(self.hwnd, &games).is_empty()
+            || fullscreen::foreground_game_monitor(self.hwnd, &games).is_some()
     }
 
-    pub(crate) fn check_fullscreen(&mut self) {
+    /// Monitores ocupados por un juego (pantalla completa, o en ventana si está activado).
+    fn game_monitors(&self) -> Vec<isize> {
+        if !self.cfg.modo_juego {
+            return Vec::new();
+        }
         let games = self.game_list();
-        let full = fullscreen::fullscreen_monitors(self.hwnd, &games);
-        let mons = fullscreen::monitors();
-        let Some(&primary) = mons.first() else { return };
-        let is_full = |m: &HMONITOR| full.contains(&(m.0 as isize));
-        let target = if !is_full(&primary) {
-            Some(primary)
-        } else if self.cfg.mover_monitor {
-            mons.iter().skip(1).find(|m| !is_full(m)).copied()
-        } else {
-            None
-        };
-        unsafe {
-            match target {
-                None => {
-                    if !self.hidden {
-                        self.hidden = true;
-                        self.hover = false;
-                        self.hover_btn = None;
-                        let _ = ShowWindow(self.hwnd, SW_HIDE);
-                        self.retarget();
-                    }
-                }
-                Some(m) => {
-                    let moved = m.0 != self.monitor.0;
-                    if moved {
-                        self.monitor = m;
-                        self.layout();
-                    }
-                    if self.hidden {
-                        self.hidden = false;
-                        let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
-                    }
-                    if moved || !self.is_animating() {
-                        self.redraw();
-                    }
+        let mut full = fullscreen::fullscreen_monitors(self.hwnd, &games);
+        if self.cfg.juego_ventana {
+            if let Some(m) = fullscreen::foreground_game_monitor(self.hwnd, &games) {
+                if !full.contains(&m) {
+                    full.push(m);
                 }
             }
         }
+        full
+    }
+
+    pub(crate) fn check_fullscreen(&mut self) {
+        let mons = fullscreen::monitors();
+        let Some(&primary) = mons.first() else { return };
+        let target = if self.game_manual {
+            None // modo juego manual (desde la bandeja o Ajustes)
+        } else {
+            let full = self.game_monitors();
+            let is_full = |m: &HMONITOR| full.contains(&(m.0 as isize));
+            if !is_full(&primary) {
+                Some(primary)
+            } else if self.cfg.mover_monitor {
+                mons.iter().skip(1).find(|m| !is_full(m)).copied()
+            } else {
+                None
+            }
+        };
+        match target {
+            None => self.enter_game_mode(),
+            Some(m) => {
+                let moved = m.0 != self.monitor.0;
+                if moved {
+                    self.monitor = m;
+                }
+                if self.hidden {
+                    self.leave_game_mode();
+                } else if moved {
+                    self.layout();
+                    self.redraw();
+                } else if !self.is_animating() {
+                    self.redraw();
+                }
+            }
+        }
+    }
+
+    /// Modo juego: Esme desaparece y deja de usar recursos. Se suelta la GPU (Direct2D,
+    /// swapchain, carátula), se frenan los timers de animación y se devuelve la memoria.
+    fn enter_game_mode(&mut self) {
+        if self.hidden {
+            return;
+        }
+        self.hidden = true;
+        self.hover = false;
+        self.hover_btn = None;
+        self.drop_open = false;
+        unsafe {
+            let _ = ShowWindow(self.hwnd, SW_HIDE);
+        }
+        // Las animaciones en curso se dan por terminadas: al volver arranca quieta.
+        self.closing_content = false;
+        self.retarget();
+        self.update_timers();
+        unsafe {
+            for t in [T_PROGRESS, T_ANIM, T_BLINK, T_BLINK_STEP, T_LYRIC, T_CARET, T_TRIM] {
+                let _ = KillTimer(Some(self.hwnd), t);
+            }
+        }
+        self.progress_timer = false;
+        self.anim_timer = false;
+        self.blink_timer = false;
+        self.renderer = None;
+        self.trim_pending = false;
+        unsafe {
+            let _ = SetProcessWorkingSetSizeEx(GetCurrentProcess(), usize::MAX, usize::MAX, SETPROCESSWORKINGSETSIZEEX_FLAGS(0));
+        }
+    }
+
+    /// Sale del modo juego: vuelve a crear el dibujo y reaparece.
+    fn leave_game_mode(&mut self) {
+        if !self.hidden {
+            return;
+        }
+        self.hidden = false;
+        self.last_tick = self.now();
+        self.layout(); // recrea el renderer (pide la carátula de nuevo)
+        unsafe {
+            let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
+        }
+        self.retarget();
+        self.redraw();
+        self.schedule_trim();
+    }
+
+    /// Modo juego manual (bandeja / Ajustes): esconde Esme hasta que se apague.
+    pub(crate) fn set_game_manual(&mut self, on: bool) {
+        self.game_manual = on;
+        self.check_fullscreen();
     }
 
     /// Redibuja solo si no hay una animación en curso (que ya está dibujando).

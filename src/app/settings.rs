@@ -52,12 +52,29 @@ impl App {
                     rows: vec![row("Iniciar con Windows", "Esme arranca sola al prender la PC", tog(config::autostart_enabled(), Key::Autostart))],
                 },
                 Group {
-                    title: "Pantalla completa",
-                    rows: vec![row(
-                        "Pasar al otro monitor",
-                        "Con un juego o un video en pantalla completa, el notch se muda al otro\nmonitor. Si está apagado (o tenés un solo monitor), se esconde.",
-                        tog(c.mover_monitor, Key::Mover),
-                    )],
+                    title: "Modo juego",
+                    rows: vec![
+                        row(
+                            "Esconderse en juegos",
+                            "Con un juego o video a pantalla completa delante, Esme\ndesaparece y deja de dibujar: no usa GPU ni procesador.",
+                            tog(c.modo_juego, Key::ModoJuego),
+                        ),
+                        row(
+                            "También en ventana o sin bordes",
+                            "Cuenta los juegos en ventana o maximizados sin F11 (Steam, Epic, Riot,\nXbox, Roblox y los que reconoce Windows) mientras están delante.",
+                            tog(c.juego_ventana, Key::JuegoVentana),
+                        ),
+                        row(
+                            "Pasar al otro monitor",
+                            "En vez de esconderse, el notch se muda al otro monitor si hay uno libre.\nCon un solo monitor (o apagado) se esconde.",
+                            tog(c.mover_monitor, Key::Mover),
+                        ),
+                        row(
+                            "Modo juego ahora",
+                            "Esconde Esme ya, hasta que lo apagues acá\no desde el ícono de la bandeja.",
+                            tog(self.game_manual, Key::JuegoManual),
+                        ),
+                    ],
                 },
                 Group {
                     title: "Atajos de teclado",
@@ -445,6 +462,17 @@ impl App {
                 return;
             }
             Key::Mover => return self.on_command(CMD_MOVER),
+            Key::JuegoManual => return self.set_game_manual(!self.game_manual),
+            Key::ModoJuego | Key::JuegoVentana => {
+                if k == Key::ModoJuego {
+                    c.modo_juego = !c.modo_juego;
+                } else {
+                    c.juego_ventana = !c.juego_ventana;
+                }
+                let _ = self.cfg.save();
+                self.check_fullscreen();
+                return;
+            }
             Key::Minimo => return self.on_command(CMD_MINIMO),
             Key::Transparente => return self.on_command(CMD_TRANSPARENTE),
             Key::Flotante => {

@@ -1,6 +1,6 @@
 [package]
 name = "esme"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2021"
 description = "Esme: barra dinámica (notch vivo) para Windows 10/11"
 license = "MIT"
@@ -58,6 +58,7 @@ features = [
     "Storage_Streams",
     "Win32_System_LibraryLoader",
     "Win32_System_Performance",
+    "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_Security",
     "Win32_System_Threading",

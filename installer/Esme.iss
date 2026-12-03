@@ -1,5 +1,5 @@
 ﻿; Instalador de Esme (Inno Setup 6.7+). Lo compila GitHub Actions en cada release:
-;   ISCC /DAppVersion=1.0.4 /DSourceExe=..\target\release\Esme.exe installer\Esme.iss
+;   ISCC /DAppVersion=1.0.5 /DSourceExe=..\target\release\Esme.exe installer\Esme.iss
 ; Se instala por usuario (sin permisos de administrador) en %LOCALAPPDATA%\Programs\Esme.
 ; El arte sale de installer/make_art.py.
 

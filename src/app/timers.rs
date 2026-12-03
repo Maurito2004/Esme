@@ -8,7 +8,7 @@ impl App {
     pub(crate) fn update_timers(&mut self) {
         unsafe {
             // Barra de progreso: solo con el panel abierto y algo sonando.
-            let need_progress = self.playing() && self.want_expanded();
+            let need_progress = !self.hidden && self.playing() && self.want_expanded();
             if need_progress != self.progress_timer {
                 self.progress_timer = need_progress;
                 if need_progress {
@@ -18,7 +18,7 @@ impl App {
                 }
             }
             // Pestañeo: solo si la mascota está a la vista y despierta.
-            let need_blink = self.mascot_shown() && !self.want_expanded() && self.mascot.mood == Mood::Awake;
+            let need_blink = !self.hidden && self.mascot_shown() && !self.want_expanded() && self.mascot.mood == Mood::Awake;
             if need_blink && !self.blink_timer {
                 SetTimer(Some(self.hwnd), T_BLINK, self.mascot.next_blink_ms(), None);
             } else if !need_blink && self.blink_timer {
@@ -54,7 +54,7 @@ impl App {
                 self.last_tick = self.now();
             }
         }
-        let next = match (self.synced_lines(), self.lyrics_on && self.playing()) {
+        let next = match (self.synced_lines(), !self.hidden && self.lyrics_on && self.playing()) {
             (Some(lines), true) => lines.iter().find(|l| l.0 > pos + 0.12).map(|l| l.0),
             _ => None,
         };

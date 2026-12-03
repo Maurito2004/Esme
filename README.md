@@ -77,8 +77,14 @@ en qué Windows.
 **Modo juego / pantalla completa**
 - Si en el monitor principal hay un juego o un video a pantalla completa, el notch se pasa al otro
   monitor (Ajustes → General → "Pasar al otro monitor") o se esconde, y vuelve
-  solo al terminar. Roblox cuenta aunque esté maximizado con barra de título; otros juegos se agregan
-  en `config.json` → `"juegos_extra": ["minecraft.exe"]`.
+  solo al terminar. Escondido no dibuja nada: suelta la GPU y devuelve la memoria (~0,2 MB).
+- **También en ventana o sin bordes** (Ajustes → General → Modo juego): un juego delante cuenta aunque
+  no esté en F11. Se reconoce por la carpeta (Steam, Epic, Riot, Xbox/Game Pass, EA, GOG, Ubisoft),
+  por la lista de juegos que guarda la Barra de juegos de Windows (solo lectura de
+  `HKCU\System\GameConfigStore`) y por Roblox; otros se agregan en `config.json` →
+  `"juegos_extra": ["minecraft.exe"]`.
+- **Modo juego manual**: clic derecho en el ícono de la bandeja → *Modo juego (esconder)* (o en Ajustes).
+  Esconde Esme hasta que lo apagues; al reiniciar Esme vuelve a verse.
 - Sin polling: eventos de Windows (ventana en primer plano, minimizar/restaurar) + aviso
   `ABN_FULLSCREENAPP` del shell.
 

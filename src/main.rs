@@ -244,6 +244,8 @@ struct App {
     // Ventana y superficie gráfica dinámica (Fase 7).
     monitor: HMONITOR,
     hidden: bool,
+    /// Modo juego manual (bandeja / Ajustes): no se guarda, al reiniciar Esme vuelve a verse.
+    game_manual: bool,
     anim_timer: bool,
     anim_start: std::time::Instant,
     scale: f32,
@@ -472,6 +474,7 @@ fn main() -> Result<()> {
             hover_btn: None,
             monitor: MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY),
             hidden: false,
+            game_manual: false,
             anim_timer: false,
             anim_start: std::time::Instant::now(),
             scale: 1.0,

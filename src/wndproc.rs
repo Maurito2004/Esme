@@ -204,6 +204,7 @@ pub(crate) extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPAR
                                         None => 2,
                                     },
                                     dark: a.cfg.tema_menu != "claro",
+                                    game: a.game_manual,
                                 },
                             )
                         });

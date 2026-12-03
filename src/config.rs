@@ -29,6 +29,13 @@ pub struct Config {
     /// En pantalla completa (juego, video): pasar al otro monitor en vez de solo esconderse.
     #[nserde(default = "true")]
     pub mover_monitor: bool,
+    /// Modo juego automático: con un juego (o algo a pantalla completa) delante, Esme se esconde.
+    #[nserde(default = "true")]
+    pub modo_juego: bool,
+    /// También cuenta un juego en ventana o maximizado sin F11 (Steam, Epic, Riot, Xbox, los que
+    /// reconoce Windows y `juegos_extra`).
+    #[nserde(default = "true")]
+    pub juego_ventana: bool,
     /// Ejecutables extra que cuentan como juego (ej. "minecraft.exe"). Roblox ya viene incluido.
     #[nserde(default)]
     pub juegos_extra: Vec<String>,
@@ -110,6 +117,8 @@ impl Default for Config {
             flotante: false,
             linea_luz: true,
             mover_monitor: true,
+            modo_juego: true,
+            juego_ventana: true,
             juegos_extra: Vec::new(),
             tema_menu: "oscuro".into(),
             agua_meta: 8,

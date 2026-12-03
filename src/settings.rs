@@ -50,6 +50,9 @@ pub enum Field {
 pub enum Key {
     Autostart,
     Mover,
+    ModoJuego,
+    JuegoVentana,
+    JuegoManual,
     Minimo,
     Transparente,
     Flotante,

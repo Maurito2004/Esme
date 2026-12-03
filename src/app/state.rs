@@ -246,6 +246,10 @@ impl App {
     }
 
     pub(crate) fn is_animating(&self) -> bool {
+        // En modo juego no se dibuja nada: ninguna animación corre (0 % de GPU y CPU).
+        if self.hidden {
+            return false;
+        }
         !(self.sw.is_settled()
             && self.sh.is_settled()
             && self.expand.is_settled()
